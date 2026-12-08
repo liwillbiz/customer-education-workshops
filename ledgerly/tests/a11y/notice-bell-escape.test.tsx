@@ -34,6 +34,9 @@ let listeners: Record<string, Listener>;
 let removed: string[];
 let setOpen: ReturnType<typeof vi.fn>;
 let trigger: { focus: ReturnType<typeof vi.fn> };
+let panelLink: object;
+let active: unknown;
+let outside: object;
 
 function mount(open: boolean) {
   harness.open = open;
@@ -44,13 +47,23 @@ function mount(open: boolean) {
   trigger = { focus: vi.fn() };
   NoticeBell({ openDisputeCount: 0, openDisputes: [] });
   // Refs are created in order: root, then the trigger button.
+  // The root "contains" the trigger and the panel link, not the outside element.
+  harness.refs[0].current = {
+    contains: (node: unknown) => node === trigger || node === panelLink,
+  };
   harness.refs[1].current = trigger;
 }
 
 beforeEach(() => {
   listeners = {};
   removed = [];
+  panelLink = {};
+  outside = {};
+  active = null;
   vi.stubGlobal("document", {
+    get activeElement() {
+      return active;
+    },
     addEventListener: (type: string, listener: Listener) => {
       listeners[type] = listener;
     },
@@ -61,15 +74,33 @@ beforeEach(() => {
 });
 
 describe("NoticeBell Escape handling", () => {
-  it("closes the panel and returns focus to the exceptions button", () => {
+  it("closes the panel and returns focus to the exceptions button when focus was in the panel", () => {
     mount(true);
+    active = panelLink;
     listeners.keydown({ key: "Escape" });
     expect(setOpen).toHaveBeenCalledWith(false);
     expect(trigger.focus).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps focus on the button when Escape is pressed while the button is focused", () => {
+    mount(true);
+    active = trigger;
+    listeners.keydown({ key: "Escape" });
+    expect(setOpen).toHaveBeenCalledWith(false);
+    expect(trigger.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the panel without moving focus when focus is elsewhere on the page", () => {
+    mount(true);
+    active = outside;
+    listeners.keydown({ key: "Escape" });
+    expect(setOpen).toHaveBeenCalledWith(false);
+    expect(trigger.focus).not.toHaveBeenCalled();
+  });
+
   it("does not steal focus when Escape is pressed while the panel is closed", () => {
     mount(false);
+    active = panelLink;
     listeners.keydown({ key: "Escape" });
     expect(setOpen).not.toHaveBeenCalled();
     expect(trigger.focus).not.toHaveBeenCalled();
@@ -77,6 +108,7 @@ describe("NoticeBell Escape handling", () => {
 
   it("ignores other keys", () => {
     mount(true);
+    active = panelLink;
     listeners.keydown({ key: "Enter" });
     expect(setOpen).not.toHaveBeenCalled();
     expect(trigger.focus).not.toHaveBeenCalled();

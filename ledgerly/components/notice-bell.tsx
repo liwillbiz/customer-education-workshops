@@ -28,10 +28,11 @@ export function NoticeBell({
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && open) {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
+      if (event.key !== "Escape" || !open) return;
+      // Return focus to the trigger only when focus was inside the panel or on the trigger.
+      const focusWithin = root.current?.contains(document.activeElement as Node) ?? false;
+      setOpen(false);
+      if (focusWithin) triggerRef.current?.focus();
     }
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
