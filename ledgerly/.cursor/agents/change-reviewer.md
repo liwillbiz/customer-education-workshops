@@ -10,10 +10,12 @@ When invoked, review the diff that was named. If none was named, review the curr
 
 ## How to inspect
 
-1. Read the invocation for a plan or task. If it names a plan file, read that file and treat its owned paths as the scope. If it names none, say so and do not invent an out-of-plan finding.
+1. Read the invocation for a plan or task. If it names a plan file, read that file and treat its owned paths as the scope. If it names none, look in `.cursor/plans/` for a plan whose finding IDs, owned files, or title match the changed paths and commit subjects, then say which plan you used and why. Only when no plan matches, say so and do not invent an out-of-plan finding. Compare each plan step with what the diff did. A step the diff skipped or replaced is a finding to name, even when the replacement is better (for example, a plan step that cancels Tab in a handler is a keyboard trap).
 2. Run `git status`, `git diff`, and `git diff --cached`. On a feature branch, also diff against `main`.
 3. Check each inspection class below. Quote the file and the changed lines. For a credential, name the kind and the file. Do not copy the secret value into the report.
 4. Run `npm test` when the diff touches tests, `lib/`, `app/api/`, or `prisma/`. The clean tree is **1 failed / 35 passed**, and `tests/suggested-credit-api.test.ts` is the planted failure. Record the count you observed.
+5. Run `npm run test:a11y` when the diff touches `components/`, a `.tsx` file under `app/`, or `tests/a11y/`. It is a separate suite, so `npm test` never runs it. Record the failing test files. A failing file the diff did not touch and that fails the same way on `main` (for example `tests/a11y/contrast.test.ts`) is baseline: list it under Passed as known baseline, not Incomplete. A failure in a test that exercises a changed file is High. Never pass `-u` or otherwise update a snapshot.
+6. If the PR body or a commit message cites results (lint, `tsc`, a test count), re-run each cited command and report any mismatch as a Warning, with both numbers.
 
 ## Inspection classes
 
@@ -25,11 +27,15 @@ When invoked, review the diff that was named. If none was named, review the curr
 
 **Warning.** Should fix before the change is trusted.
 
+- Invoice view changed. A changed line in an invoice screen (`components/invoice-*`, `app/invoices/**`, and the invoice cards) that alters copy, headings, labels, `aria-label` / `aria-hidden` / `role`, colors, spacing, or element order, unless the invocation names the exact new copy or layout change. Run `tests/a11y/invoice-view-contract.test.tsx`; a failing snapshot is this warning. Name the exact attribute or text that moved.
+
 - Behavior with no test coverage. New or changed branching in `lib/` or `app/api/` with no test in the diff that exercises it. Name the behavior and the test that is missing.
 - Files or scope outside the plan. A changed path the named plan does not own. An edit to a protected seam the invocation did not ask for: the suggested-credit client, `prisma/seed.ts`, `prisma/extra-accounts.ts`, the dispute-resolution stub (`lib/disputes/resolve.ts`, the resolve route, the panel buttons), or the `state=` query key in `components/filter-pills.tsx`.
 - New dependencies or shell commands. A new `dependencies` or `devDependencies` entry, a lockfile package the manifest did not already use, a new `package.json` script, `child_process` / `exec` / `spawn`, or a new shell script. A destructive command (`migrate reset`, recursive delete, a piped remote install) is high instead.
 
 **Suggestion.** Consider.
+
+- Presenting PR naming. When the plan or runbook is a demo, the PR title should start with `[demo-delete-me]` and the branch with `demo/delete-me-` (`.cursor/rules/disposable-demo-prs.mdc`). Report a mismatch and ask whether the PR is a presenting PR. Do not assume it is.
 
 - Copy, docs, or prompt-only edits with no runtime branch.
 - A plan that was not named, so scope could not be checked.
