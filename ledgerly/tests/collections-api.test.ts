@@ -72,6 +72,30 @@ describe("record payment API", () => {
     expect(invoice.payments).toHaveLength(0);
   });
 
+  it("returns 400, stores nothing, and keeps the invoice OVERDUE when amountCents is not the balance", async () => {
+    for (const amountCents of [100, 4900, 99999, "9900", null]) {
+      const response = await postPayment(post({ method: "check", amountCents }), params(OVERDUE_INVOICE));
+      expect(response.status).toBe(400);
+    }
+
+    const invoice = await prisma.invoice.findUniqueOrThrow({
+      where: { id: OVERDUE_INVOICE },
+      include: { payments: true },
+    });
+    expect(invoice.status).toBe("OVERDUE");
+    expect(invoice.payments).toHaveLength(0);
+    expect(await prisma.activity.count({ where: { invoiceId: OVERDUE_INVOICE } })).toBe(0);
+  });
+
+  it("accepts an amountCents that equals the outstanding balance", async () => {
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: OVERDUE_INVOICE } });
+    const response = await postPayment(
+      post({ method: "cash", amountCents: invoice.totalCents }),
+      params(OVERDUE_INVOICE),
+    );
+    expect(response.status).toBe(201);
+  });
+
   it("rejects a method outside the payment catalog", async () => {
     const response = await postPayment(post({ method: "crypto" }), params(OVERDUE_INVOICE));
     expect(response.status).toBe(400);

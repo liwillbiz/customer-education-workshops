@@ -4,9 +4,9 @@ import { isPaymentMethod, recordFullPayment } from "@/lib/payments";
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  let body: { method?: unknown } = {};
+  let body: { method?: unknown; amountCents?: unknown } = {};
   try {
-    body = (await request.json()) as { method?: unknown };
+    body = (await request.json()) as { method?: unknown; amountCents?: unknown };
   } catch {
     body = {};
   }
@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
   }
 
-  const result = await recordFullPayment(id, body.method);
+  const result = await recordFullPayment(id, body.method, body.amountCents);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

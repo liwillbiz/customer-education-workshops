@@ -29,6 +29,7 @@ export type RecordPaymentResult =
 export async function recordFullPayment(
   invoiceId: string,
   method: PaymentMethod,
+  requestedAmountCents?: unknown,
 ): Promise<RecordPaymentResult> {
   return prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
@@ -42,6 +43,14 @@ export async function recordFullPayment(
     const amountCents = outstandingCents(invoice);
     if (amountCents <= 0) {
       return { ok: false, status: 400, error: "Invoice has no outstanding balance" };
+    }
+
+    if (requestedAmountCents !== undefined && requestedAmountCents !== amountCents) {
+      return {
+        ok: false,
+        status: 400,
+        error: "amountCents must equal the outstanding balance",
+      };
     }
 
     const settled = await tx.invoice.updateMany({
