@@ -1,9 +1,11 @@
+import { NoteEntry } from "@/components/collections/note-entry";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ActivityType } from "@/lib/activity";
 import { isActivityType } from "@/lib/activity";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
+import { canEditNote } from "@/lib/notes";
 import { paymentMethodLabel } from "@/lib/payments";
 
 export type FeedActivity = {
@@ -16,7 +18,7 @@ export type FeedActivity = {
   occurredOn: Date;
   createdAt: Date;
   invoice: { number: string } | null;
-  note: { body: string } | null;
+  note: { id: string; body: string; authorName: string; createdAt: Date } | null;
 };
 
 function activityTitle(type: ActivityType): string {
@@ -46,7 +48,13 @@ function ActivityDetail({ activity, type }: { activity: FeedActivity; type: Acti
     case "NOTE_ADDED":
       return (
         <div className="space-y-1">
-          <p className="text-sm whitespace-pre-wrap">{activity.note?.body}</p>
+          {activity.note ? (
+            <NoteEntry
+              noteId={activity.note.id}
+              body={activity.note.body}
+              editable={canEditNote(activity.note)}
+            />
+          ) : null}
           <p className="text-xs text-muted-foreground">{activity.actorName}</p>
         </div>
       );

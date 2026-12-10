@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import * as noteRoute from "@/app/api/notes/[id]/route";
 import { POST as postNote } from "@/app/api/customers/[id]/notes/route";
 import { POST as postPayment } from "@/app/api/invoices/[id]/payments/route";
 import { DEMO_AS_OF } from "@/lib/clock";
@@ -11,6 +12,12 @@ const PAID_INVOICE = "inv_1044";
 const CUSTOMER = "cus_silverpine";
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
+const patch = (body: unknown) =>
+  new Request("http://localhost/api", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 const post = (body: unknown) =>
   new Request("http://localhost/api", {
     method: "POST",
@@ -151,5 +158,54 @@ describe("collection notes API", () => {
     const response = await postNote(post({ body: "Wrong account", invoiceId: PAID_INVOICE }), params(CUSTOMER));
     expect(response.status).toBe(400);
     expect(await prisma.collectionNote.count({ where: { customerId: CUSTOMER } })).toBe(0);
+  });
+});
+
+describe("edit collection note API", () => {
+  async function seedNote(overrides: { authorName?: string; ageMinutes?: number } = {}) {
+    const id = `note_test_${Math.random().toString(36).slice(2)}`;
+    await prisma.collectionNote.create({
+      data: {
+        id,
+        customerId: CUSTOMER,
+        authorName: overrides.authorName ?? "Avery Quinn",
+        body: "Original body",
+        createdAt: new Date(Date.now() - (overrides.ageMinutes ?? 1) * 60_000),
+      },
+    });
+    return id;
+  }
+
+  it("saves a new body for a note Avery wrote less than 15 minutes ago", async () => {
+    const id = await seedNote({ ageMinutes: 14 });
+    const response = await noteRoute.PATCH(
+      patch({ body: "Corrected body", authorName: "Someone Else" }),
+      params(id),
+    );
+    expect(response.status).toBe(200);
+    const note = await prisma.collectionNote.findUniqueOrThrow({ where: { id } });
+    expect(note.body).toBe("Corrected body");
+    expect(note.authorName).toBe("Avery Quinn");
+  });
+
+  it("returns 403 and keeps the body for a note older than 15 minutes", async () => {
+    const id = await seedNote({ ageMinutes: 16 });
+    const response = await noteRoute.PATCH(patch({ body: "Too late" }), params(id));
+    expect(response.status).toBe(403);
+    expect((await prisma.collectionNote.findUniqueOrThrow({ where: { id } })).body).toBe("Original body");
+  });
+
+  it("returns 403 and keeps the body for a note by another author", async () => {
+    const id = await seedNote({ authorName: "Jordan Lee" });
+    const response = await noteRoute.PATCH(patch({ body: "Not yours" }), params(id));
+    expect(response.status).toBe(403);
+    expect((await prisma.collectionNote.findUniqueOrThrow({ where: { id } })).body).toBe("Original body");
+  });
+
+  it("rejects a blank body and an unknown note, and offers no delete", async () => {
+    const id = await seedNote();
+    expect((await noteRoute.PATCH(patch({ body: " " }), params(id))).status).toBe(400);
+    expect((await noteRoute.PATCH(patch({ body: "x" }), params("note_missing"))).status).toBe(404);
+    expect(Object.keys(noteRoute)).not.toContain("DELETE");
   });
 });

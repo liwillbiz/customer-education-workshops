@@ -58,3 +58,42 @@ export async function createCollectionNote(input: {
     return { ok: true, noteId } as const;
   });
 }
+
+export const NOTE_EDIT_WINDOW_MS = 15 * 60 * 1000;
+
+export function canEditNote(
+  note: { authorName: string; createdAt: Date },
+  now: Date = new Date(),
+): boolean {
+  return (
+    note.authorName === DEMO_OPERATOR.name &&
+    now.getTime() - note.createdAt.getTime() < NOTE_EDIT_WINDOW_MS
+  );
+}
+
+export type UpdateNoteResult =
+  | { ok: true }
+  | { ok: false; status: 400 | 403 | 404; error: string };
+
+export async function updateCollectionNote(
+  id: string,
+  body: unknown,
+  now: Date = new Date(),
+): Promise<UpdateNoteResult> {
+  if (typeof body !== "string" || body.trim() === "") {
+    return { ok: false, status: 400, error: "body must be a non-blank string" };
+  }
+  const note = await prisma.collectionNote.findUnique({ where: { id } });
+  if (!note) {
+    return { ok: false, status: 404, error: "Note not found" };
+  }
+  if (!canEditNote(note, now)) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Notes can only be edited by their author within 15 minutes of creation",
+    };
+  }
+  await prisma.collectionNote.update({ where: { id }, data: { body: body.trim() } });
+  return { ok: true };
+}
