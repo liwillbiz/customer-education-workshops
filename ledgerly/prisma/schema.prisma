@@ -27,6 +27,7 @@ model Customer {
   plan        String
   createdAt   DateTime  @default(now())
   invoices    Invoice[]
+  activities  Activity[]
 }
 
 model Invoice {
@@ -48,6 +49,34 @@ model Invoice {
   collectionNote  String?
   lines           InvoiceLine[]
   disputes        Dispute[]
+  payments        Payment[]
+  activities      Activity[]
+}
+
+model Payment {
+  id          String   @id
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+  amountCents Int
+  method      String
+  recordedBy  String
+  recordedAt  DateTime
+}
+
+model Activity {
+  id          String    @id
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id])
+  invoiceId   String?
+  invoice     Invoice?  @relation(fields: [invoiceId], references: [id])
+  type        String
+  status      String
+  channel     String?
+  method      String?
+  amountCents Int?
+  actorName   String
+  occurredOn  DateTime
+  createdAt   DateTime  @default(now())
 }
 
 model InvoiceLine {

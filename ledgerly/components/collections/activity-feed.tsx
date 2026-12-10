@@ -1,0 +1,90 @@
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ActivityType } from "@/lib/activity";
+import { isActivityType } from "@/lib/activity";
+import { formatDate, formatTime } from "@/lib/dates";
+import { formatUsd } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/payments";
+
+export type FeedActivity = {
+  id: string;
+  type: string;
+  status: string;
+  method: string | null;
+  amountCents: number | null;
+  actorName: string;
+  occurredOn: Date;
+  createdAt: Date;
+  invoice: { number: string } | null;
+};
+
+function activityTitle(type: ActivityType): string {
+  switch (type) {
+    case "NOTE_ADDED":
+      return "Note added";
+    case "NUDGE_SENT":
+      return "Nudge";
+    case "PAYMENT_RECORDED":
+      return "Payment recorded";
+    default: {
+      const unreachable: never = type;
+      return unreachable;
+    }
+  }
+}
+
+function ActivityDetail({ activity, type }: { activity: FeedActivity; type: ActivityType }) {
+  switch (type) {
+    case "PAYMENT_RECORDED":
+      return (
+        <p className="text-sm text-muted-foreground">
+          {activity.amountCents === null ? null : `${formatUsd(activity.amountCents)} · `}
+          {activity.method ? paymentMethodLabel(activity.method) : null} · recorded by {activity.actorName}
+        </p>
+      );
+    case "NOTE_ADDED":
+    case "NUDGE_SENT":
+      return <p className="text-sm text-muted-foreground">{activity.actorName}</p>;
+    default: {
+      const unreachable: never = type;
+      return unreachable;
+    }
+  }
+}
+
+export function ActivityFeed({ activities }: { activities: FeedActivity[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Account activity</CardTitle>
+        <CardDescription>Every note, Nudge, and payment on this account, newest first.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {activities.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No activity yet.</p>
+        ) : (
+          <ol className="space-y-4">
+            {activities.map((activity) => {
+              if (!isActivityType(activity.type)) return null;
+              return (
+                <li key={activity.id} className="space-y-1 border-b border-border pb-4 last:border-0 last:pb-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">{activityTitle(activity.type)}</span>
+                    <Badge variant="secondary">{activity.type}</Badge>
+                    {activity.invoice ? (
+                      <span className="font-mono text-xs text-muted-foreground">{activity.invoice.number}</span>
+                    ) : null}
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {formatDate(activity.occurredOn)} · {formatTime(activity.createdAt)}
+                    </span>
+                  </div>
+                  <ActivityDetail activity={activity} type={activity.type} />
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

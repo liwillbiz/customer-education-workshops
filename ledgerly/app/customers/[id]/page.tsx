@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActivityFeed } from "@/components/collections/activity-feed";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -10,8 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { overdueBook } from "@/lib/collections";
-import { getCustomer } from "@/lib/data";
+import { outstandingCents, overdueBook } from "@/lib/collections";
+import { lastActivityByInvoice } from "@/lib/activity";
+import { getCustomer, getCustomerActivities } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { isPlanId, planLabel } from "@/lib/plans";
@@ -29,6 +31,8 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const customer = await getCustomer(id);
   if (!customer) notFound();
 
+  const activities = await getCustomerActivities(customer.id);
+  const lastActivity = lastActivityByInvoice(activities);
   const book = overdueBook(customer.invoices);
   const plan = isPlanId(customer.plan) ? planLabel(customer.plan) : customer.plan;
 
@@ -73,8 +77,10 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                     <TableCell>{formatDate(invoice.issuedOn)}</TableCell>
                     <TableCell>{formatDate(invoice.dueOn)}</TableCell>
                     <TableCell className="text-right">{daysPastDue}</TableCell>
-                    <TableCell className="text-right">{formatUsd(invoice.totalCents)}</TableCell>
-                    <TableCell className="px-5 text-muted-foreground">—</TableCell>
+                    <TableCell className="text-right">{formatUsd(outstandingCents(invoice))}</TableCell>
+                    <TableCell className="px-5 text-muted-foreground">
+                      {lastActivity.has(invoice.id) ? formatDate(lastActivity.get(invoice.id)!) : "—"}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -82,6 +88,8 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           )}
         </CardContent>
       </Card>
+
+      <ActivityFeed activities={activities} />
     </div>
   );
 }

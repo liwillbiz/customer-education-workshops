@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RecordPaymentForm } from "@/components/collections/record-payment-form";
 import { PageHeader } from "@/components/page-header";
 import { InvoiceStatusBadge, DisputeStatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -7,10 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { draftCollectionNote } from "@/lib/collection-note";
+import { outstandingCents } from "@/lib/collections";
 import { DEMO_AS_OF } from "@/lib/clock";
 import { getInvoice } from "@/lib/data";
 import { daysBetween, formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/payments";
 import { isPlanId, planLabel } from "@/lib/plans";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +30,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   const daysPastDue =
     invoice.status === "OVERDUE" ? Math.max(0, daysBetween(DEMO_AS_OF, invoice.dueOn)) : 0;
+  const balanceCents = outstandingCents(invoice);
   const noteDraft = draftCollectionNote({
     customerName: invoice.customer.name,
     daysPastDue,
@@ -95,6 +99,42 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             <CardContent className="space-y-1 text-sm">
               <p>{invoice.customer.email}</p>
               <p className="text-muted-foreground">Plan on file: {planLabel(invoice.plan)}</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payments</CardTitle>
+              <CardDescription>
+                {balanceCents > 0
+                  ? `Outstanding balance ${formatUsd(balanceCents)}.`
+                  : "No outstanding balance."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {invoice.payments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No payments recorded.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {invoice.payments.map((payment) => (
+                    <li key={payment.id} className="flex flex-wrap justify-between gap-2">
+                      <span>
+                        {formatUsd(payment.amountCents)} · {paymentMethodLabel(payment.method)}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {formatDate(payment.recordedAt)} · {payment.recordedBy}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {balanceCents > 0 ? (
+                <RecordPaymentForm
+                  invoiceId={invoice.id}
+                  invoiceNumber={invoice.number}
+                  amountLabel={formatUsd(balanceCents)}
+                />
+              ) : null}
             </CardContent>
           </Card>
 

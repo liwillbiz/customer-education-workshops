@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_AS_OF } from "@/lib/clock";
-import { daysPastDue, overdueBalanceCents, overdueBook } from "@/lib/collections";
+import { daysPastDue, outstandingCents, overdueBalanceCents, overdueBook } from "@/lib/collections";
 
 const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
 
@@ -28,5 +28,19 @@ describe("overdue book", () => {
 
   it("sums the outstanding balance of overdue invoices on catalog cents", () => {
     expect(overdueBalanceCents(invoices)).toBe(24900 + 9900);
+  });
+});
+
+describe("outstanding balance", () => {
+  it("is the total minus recorded payments on an open or overdue invoice", () => {
+    expect(outstandingCents({ status: "OVERDUE", totalCents: 24900 })).toBe(24900);
+    expect(
+      outstandingCents({ status: "OVERDUE", totalCents: 24900, payments: [{ amountCents: 24900 }] }),
+    ).toBe(0);
+  });
+
+  it("is zero once an invoice is paid or void", () => {
+    expect(outstandingCents({ status: "PAID", totalCents: 9900 })).toBe(0);
+    expect(outstandingCents({ status: "VOID", totalCents: 9900 })).toBe(0);
   });
 });
