@@ -1,4 +1,5 @@
 import { DEMO_AS_OF, DEMO_PRIOR_END, DEMO_PRIOR_START, DEMO_WINDOW_START } from "@/lib/clock";
+import { outstandingCents } from "@/lib/collections";
 import { sumCents } from "@/lib/money";
 import { planPriceCents } from "@/lib/plans";
 
@@ -101,3 +102,33 @@ export const DASHBOARD_WINDOWS = {
   priorStart: DEMO_PRIOR_START,
   priorEnd: DEMO_PRIOR_END,
 };
+
+type CollectionsInvoice = {
+  status: string;
+  totalCents: number;
+  payments?: { amountCents: number }[];
+};
+
+const dayKey = (date: Date) => date.toISOString().slice(0, 10);
+
+export function collectionsTotals(
+  invoices: CollectionsInvoice[],
+  activities: { occurredOn: Date }[],
+  asOf: Date = DEMO_AS_OF,
+) {
+  const overdue = invoices.filter((invoice) => invoice.status === "OVERDUE");
+  const today = dayKey(asOf);
+  const weekStart = new Date(asOf);
+  weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+  const weekStartKey = dayKey(weekStart);
+
+  return {
+    overdueCents: sumCents(overdue.map(outstandingCents)),
+    overdueCount: overdue.length,
+    activitiesToday: activities.filter((activity) => dayKey(activity.occurredOn) === today).length,
+    activitiesWeek: activities.filter((activity) => {
+      const key = dayKey(activity.occurredOn);
+      return key >= weekStartKey && key <= today;
+    }).length,
+  };
+}

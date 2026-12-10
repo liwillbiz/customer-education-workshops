@@ -3,6 +3,7 @@ import {
   DASHBOARD_WINDOWS,
   catalogMrrCents,
   collectedCents,
+  collectionsTotals,
   disputeBreakdown,
   disputeCentsAt,
   openCentsAt,
@@ -27,10 +28,14 @@ const disputeInclude = {
 } as const;
 
 export async function getDashboard() {
-  const [invoices, disputes, customers] = await Promise.all([
-    prisma.invoice.findMany({ include: invoiceInclude, orderBy: { issuedOn: "desc" } }),
+  const [invoices, disputes, customers, activities] = await Promise.all([
+    prisma.invoice.findMany({
+      include: { ...invoiceInclude, payments: true },
+      orderBy: { issuedOn: "desc" },
+    }),
     prisma.dispute.findMany({ include: disputeInclude, orderBy: { openedOn: "desc" } }),
     prisma.customer.findMany(),
+    prisma.activity.findMany({ select: { occurredOn: true } }),
   ]);
 
   const { currentStart, currentEnd, priorStart, priorEnd } = DASHBOARD_WINDOWS;
@@ -51,6 +56,7 @@ export async function getDashboard() {
     disputes,
     series: revenueSeries(invoices, currentStart, currentEnd),
     breakdown: disputeBreakdown(disputes),
+    collections: collectionsTotals(invoices, activities),
     kpis: {
       mrrCents: catalogMrrCents(customers),
       accountCount: customers.length,

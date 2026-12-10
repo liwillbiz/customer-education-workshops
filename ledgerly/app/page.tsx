@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarRange, CircleDollarSign, FileText, TrendingUp } from "lucide-react";
+import { AlertTriangle, CalendarRange, CircleDollarSign, FileText, Inbox, TrendingUp } from "lucide-react";
 import { DisputeDonut } from "@/components/charts/dispute-donut";
 import { RevenueChart } from "@/components/charts/revenue-chart";
 import { InvoiceTable } from "@/components/invoice-table";
@@ -16,7 +16,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const { invoices, series, breakdown, kpis } = await getDashboard();
+  const { invoices, series, breakdown, kpis, collections } = await getDashboard();
   const recent = invoices.filter((invoice) => invoice.status !== "VOID" && invoice.status !== "DRAFT").slice(0, 5);
 
   return (
@@ -65,6 +65,16 @@ export default async function DashboardPage() {
           change={kpis.collectedChange}
           icon={CircleDollarSign}
           tone="success"
+        />
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Collections"
+          value={formatUsd(collections.overdueCents)}
+          hint={`${collections.overdueCount} overdue ${collections.overdueCount === 1 ? "invoice" : "invoices"} · ${collections.activitiesToday} ${collections.activitiesToday === 1 ? "activity" : "activities"} today · ${collections.activitiesWeek} in the last 7 days`}
+          icon={Inbox}
+          tone="danger"
         />
       </section>
 

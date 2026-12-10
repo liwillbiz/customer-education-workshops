@@ -5,10 +5,11 @@ import { POST as postNudge } from "@/app/api/invoices/[id]/nudge/route";
 import { POST as postPayment } from "@/app/api/invoices/[id]/payments/route";
 import { DEMO_AS_OF } from "@/lib/clock";
 import { overdueBook } from "@/lib/collections";
-import { getCustomerActivities } from "@/lib/data";
+import { getCustomerActivities, getDashboard } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { isDeliverableEmail, nudgeMessage } from "@/lib/nudge";
+import { PLAN_PRICE_CENTS } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
 
 const OVERDUE_INVOICE = "inv_1047";
@@ -273,5 +274,21 @@ describe("failed nudge", () => {
   it("treats a normal address as deliverable", () => {
     expect(isDeliverableEmail("billing@silverpine.example")).toBe(true);
     expect(isDeliverableEmail(null)).toBe(false);
+  });
+});
+
+describe("dashboard collections card", () => {
+  it("includes a note, nudge, and payment on the next load", async () => {
+    const before = (await getDashboard()).collections;
+
+    await postNote(post({ body: "Dashboard check" }), params(CUSTOMER));
+    await postNudge(post({}), params(OVERDUE_INVOICE));
+    await postPayment(post({ method: "check" }), params(OVERDUE_INVOICE));
+
+    const after = (await getDashboard()).collections;
+    expect(after.activitiesToday - before.activitiesToday).toBe(3);
+    expect(after.activitiesWeek - before.activitiesWeek).toBe(3);
+    expect(after.overdueCount).toBe(before.overdueCount - 1);
+    expect(after.overdueCents).toBe(before.overdueCents - PLAN_PRICE_CENTS.GROWTH);
   });
 });
