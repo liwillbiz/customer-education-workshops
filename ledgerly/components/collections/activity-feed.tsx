@@ -63,18 +63,26 @@ function ActivityDetail({ activity, type }: { activity: FeedActivity; type: Acti
     case "NUDGE_SENT":
       return (
         <div className="space-y-1 text-sm text-muted-foreground">
-          <p>
-            {activity.status === "sent" ? "Sent" : "Failed"} by {activity.channel ?? "email"} · {activity.actorName}
-          </p>
-          {activity.invoice && activity.amountCents !== null ? (
-            <p>
-              {nudgeMessage({
-                invoiceNumber: activity.invoice.number,
-                amountLabel: formatUsd(activity.amountCents),
-                dueOn: activity.invoice.dueOn,
-              })}
+          {activity.status === "failed" ? (
+            <p className="font-medium text-danger">
+              Failed to send by {activity.channel ?? "email"}: no valid email address on file · {activity.actorName}
             </p>
-          ) : null}
+          ) : (
+            <>
+              <p>
+                Sent by {activity.channel ?? "email"} · {activity.actorName}
+              </p>
+              {activity.invoice && activity.amountCents !== null ? (
+                <p>
+                  {nudgeMessage({
+                    invoiceNumber: activity.invoice.number,
+                    amountLabel: formatUsd(activity.amountCents),
+                    dueOn: activity.invoice.dueOn,
+                  })}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
       );
     default: {
@@ -103,6 +111,11 @@ export function ActivityFeed({ activities }: { activities: FeedActivity[] }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{activityTitle(activity.type)}</span>
                     <Badge variant="secondary">{activity.type}</Badge>
+                    {activity.type === "NUDGE_SENT" ? (
+                      <Badge variant={activity.status === "failed" ? "danger" : "success"}>
+                        {activity.status === "failed" ? "Failed" : "Sent"}
+                      </Badge>
+                    ) : null}
                     {activity.invoice ? (
                       <span className="font-mono text-xs text-muted-foreground">{activity.invoice.number}</span>
                     ) : null}

@@ -8,7 +8,7 @@ import { overdueBook } from "@/lib/collections";
 import { getCustomerActivities } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
-import { nudgeMessage } from "@/lib/nudge";
+import { isDeliverableEmail, nudgeMessage } from "@/lib/nudge";
 import { prisma } from "@/lib/prisma";
 
 const OVERDUE_INVOICE = "inv_1047";
@@ -243,5 +243,35 @@ describe("nudge API", () => {
     const response = await postNudge(post({}), params(PAID_INVOICE));
     expect(response.status).toBe(400);
     expect(await prisma.activity.count({ where: { invoiceId: PAID_INVOICE } })).toBe(0);
+  });
+});
+
+describe("failed nudge", () => {
+  const originalEmail = async () =>
+    (await prisma.customer.findUniqueOrThrow({ where: { id: CUSTOMER } })).email;
+
+  it.each(["", "not-an-email", "   "])("logs NUDGE_SENT with status failed for email %j", async (email) => {
+    const saved = await originalEmail();
+    try {
+      await prisma.customer.update({ where: { id: CUSTOMER }, data: { email } });
+      const response = await postNudge(post({}), params(OVERDUE_INVOICE));
+      expect(response.status).toBe(201);
+      expect((await response.json()).status).toBe("failed");
+
+      const [entry] = await getCustomerActivities(CUSTOMER);
+      expect(entry).toMatchObject({
+        type: "NUDGE_SENT",
+        status: "failed",
+        channel: "email",
+        invoiceId: OVERDUE_INVOICE,
+      });
+    } finally {
+      await prisma.customer.update({ where: { id: CUSTOMER }, data: { email: saved } });
+    }
+  });
+
+  it("treats a normal address as deliverable", () => {
+    expect(isDeliverableEmail("billing@silverpine.example")).toBe(true);
+    expect(isDeliverableEmail(null)).toBe(false);
   });
 });

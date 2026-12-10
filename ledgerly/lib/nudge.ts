@@ -7,6 +7,12 @@ import { prisma } from "@/lib/prisma";
 
 export const NUDGE_CHANNEL = "email";
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isDeliverableEmail(email: string | null | undefined): boolean {
+  return typeof email === "string" && EMAIL_PATTERN.test(email.trim());
+}
+
 export function nudgeMessage(input: {
   invoiceNumber: string;
   amountLabel: string;
@@ -16,7 +22,7 @@ export function nudgeMessage(input: {
 }
 
 export type SendNudgeResult =
-  | { ok: true; activityId: string; status: "sent" }
+  | { ok: true; activityId: string; status: "sent" | "failed" }
   | { ok: false; status: 400 | 404; error: string };
 
 export async function sendNudge(invoiceId: string): Promise<SendNudgeResult> {
@@ -31,6 +37,7 @@ export async function sendNudge(invoiceId: string): Promise<SendNudgeResult> {
     return { ok: false, status: 400, error: "A Nudge can only be sent for an OVERDUE invoice" };
   }
 
+  const status = isDeliverableEmail(invoice.customer.email) ? "sent" : "failed";
   const activityId = `act_${randomUUID()}`;
   await prisma.activity.create({
     data: {
@@ -38,12 +45,12 @@ export async function sendNudge(invoiceId: string): Promise<SendNudgeResult> {
       customerId: invoice.customerId,
       invoiceId: invoice.id,
       type: "NUDGE_SENT",
-      status: "sent",
+      status,
       channel: NUDGE_CHANNEL,
       amountCents: outstandingCents(invoice),
       actorName: DEMO_OPERATOR.name,
       occurredOn: DEMO_AS_OF,
     },
   });
-  return { ok: true, activityId, status: "sent" };
+  return { ok: true, activityId, status };
 }
