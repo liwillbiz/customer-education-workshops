@@ -16,6 +16,7 @@ export type FeedActivity = {
   occurredOn: Date;
   createdAt: Date;
   invoice: { number: string } | null;
+  note: { body: string } | null;
 };
 
 function activityTitle(type: ActivityType): string {
@@ -43,6 +44,12 @@ function ActivityDetail({ activity, type }: { activity: FeedActivity; type: Acti
         </p>
       );
     case "NOTE_ADDED":
+      return (
+        <div className="space-y-1">
+          <p className="text-sm whitespace-pre-wrap">{activity.note?.body}</p>
+          <p className="text-xs text-muted-foreground">{activity.actorName}</p>
+        </div>
+      );
     case "NUDGE_SENT":
       return <p className="text-sm text-muted-foreground">{activity.actorName}</p>;
     default: {

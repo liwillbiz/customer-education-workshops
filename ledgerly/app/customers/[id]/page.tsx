@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityFeed } from "@/components/collections/activity-feed";
+import { NoteForm } from "@/components/collections/note-form";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -86,6 +87,19 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               </TableBody>
             </Table>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Add a note</CardTitle>
+          <CardDescription>Notes stay on the account timeline with your name and a timestamp.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <NoteForm
+            customerId={customer.id}
+            invoices={customer.invoices.map((invoice) => ({ id: invoice.id, number: invoice.number }))}
+          />
         </CardContent>
       </Card>
 

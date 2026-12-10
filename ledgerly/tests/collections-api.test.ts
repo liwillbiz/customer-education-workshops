@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { POST as postNote } from "@/app/api/customers/[id]/notes/route";
 import { POST as postPayment } from "@/app/api/invoices/[id]/payments/route";
 import { DEMO_AS_OF } from "@/lib/clock";
 import { overdueBook } from "@/lib/collections";
+import { getCustomerActivities } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 
 const OVERDUE_INVOICE = "inv_1047";
 const PAID_INVOICE = "inv_1044";
+const CUSTOMER = "cus_silverpine";
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const post = (body: unknown) =>
@@ -16,6 +19,8 @@ const post = (body: unknown) =>
   });
 
 async function restoreInvoices() {
+  await prisma.activity.deleteMany({ where: { customerId: CUSTOMER } });
+  await prisma.collectionNote.deleteMany({ where: { customerId: CUSTOMER } });
   await prisma.activity.deleteMany({ where: { invoiceId: { in: [OVERDUE_INVOICE, PAID_INVOICE] } } });
   await prisma.payment.deleteMany({ where: { invoiceId: { in: [OVERDUE_INVOICE, PAID_INVOICE] } } });
   await prisma.invoice.update({
@@ -100,5 +105,51 @@ describe("record payment API", () => {
     const response = await postPayment(post({ method: "crypto" }), params(OVERDUE_INVOICE));
     expect(response.status).toBe(400);
     expect(await prisma.payment.count({ where: { invoiceId: OVERDUE_INVOICE } })).toBe(0);
+  });
+});
+
+describe("collection notes API", () => {
+  it("saves a note first in the account feed, attributed to Avery, with a NOTE_ADDED activity", async () => {
+    await postNote(post({ body: "Older note" }), params(CUSTOMER));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const response = await postNote(post({ body: "  Promised payment Friday  " }), params(CUSTOMER));
+    expect(response.status).toBe(201);
+
+    const feed = await getCustomerActivities(CUSTOMER);
+    expect(feed[0]).toMatchObject({ type: "NOTE_ADDED", actorName: "Avery Quinn" });
+    expect(feed[0].note).toMatchObject({
+      body: "Promised payment Friday",
+      authorName: "Avery Quinn",
+      customerId: CUSTOMER,
+      invoiceId: null,
+    });
+    expect(feed[0].note?.createdAt).toBeInstanceOf(Date);
+    expect(feed[1].note?.body).toBe("Older note");
+  });
+
+  it("ties the note to the invoice when an invoiceId is sent", async () => {
+    const response = await postNote(
+      post({ body: "Disputed amount", invoiceId: OVERDUE_INVOICE }),
+      params(CUSTOMER),
+    );
+    expect(response.status).toBe(201);
+    const [entry] = await getCustomerActivities(CUSTOMER);
+    expect(entry.invoiceId).toBe(OVERDUE_INVOICE);
+    expect(entry.note?.invoiceId).toBe(OVERDUE_INVOICE);
+  });
+
+  it("returns 400 for a blank body and leaves the feed unchanged", async () => {
+    for (const body of ["", "   ", undefined, 42]) {
+      const response = await postNote(post({ body }), params(CUSTOMER));
+      expect(response.status).toBe(400);
+    }
+    expect(await getCustomerActivities(CUSTOMER)).toHaveLength(0);
+    expect(await prisma.collectionNote.count({ where: { customerId: CUSTOMER } })).toBe(0);
+  });
+
+  it("rejects an invoice from another account", async () => {
+    const response = await postNote(post({ body: "Wrong account", invoiceId: PAID_INVOICE }), params(CUSTOMER));
+    expect(response.status).toBe(400);
+    expect(await prisma.collectionNote.count({ where: { customerId: CUSTOMER } })).toBe(0);
   });
 });
