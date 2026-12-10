@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Amount } from "@/components/amount";
 import { ActivityFeed } from "@/components/collections/activity-feed";
 import { NoteForm } from "@/components/collections/note-form";
 import { NudgeButton } from "@/components/collections/nudge-button";
@@ -17,7 +18,6 @@ import { outstandingCents, overdueBook } from "@/lib/collections";
 import { lastActivityByInvoice } from "@/lib/activity";
 import { getCustomer, getCustomerActivities } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { formatUsd } from "@/lib/money";
 import { isPlanId, planLabel } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
@@ -92,7 +92,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                     <TableCell>{formatDate(invoice.issuedOn)}</TableCell>
                     <TableCell>{formatDate(invoice.dueOn)}</TableCell>
                     <TableCell className="text-right">{daysPastDue}</TableCell>
-                    <TableCell className="text-right">{formatUsd(outstandingCents(invoice))}</TableCell>
+                    <TableCell className="text-right"><Amount cents={outstandingCents(invoice)} plan={customer.plan} /></TableCell>
                     <TableCell className="text-muted-foreground">
                       {lastActivity.has(invoice.id) ? formatDate(lastActivity.get(invoice.id)!) : "—"}
                     </TableCell>
@@ -124,7 +124,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         </CardContent>
       </Card>
 
-      <ActivityFeed activities={activities} />
+      <ActivityFeed activities={activities} plan={customer.plan} />
     </div>
   );
 }

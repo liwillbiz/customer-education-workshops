@@ -1,6 +1,7 @@
 import { DEMO_AS_OF } from "@/lib/clock";
 import { daysBetween } from "@/lib/dates";
 import { sumCents } from "@/lib/money";
+import { amountsVisible } from "@/lib/plans";
 
 type InvoiceForBook = {
   status: string;
@@ -37,4 +38,9 @@ export function overdueBook<T extends InvoiceForBook>(invoices: T[], asOf: Date 
 
 export function overdueBalanceCents(invoices: (InvoiceForBook & InvoiceForBalance)[]) {
   return sumCents(invoices.filter(isOverdue).map(outstandingCents));
+}
+
+/** The cross-account overdue total is shown only when every overdue account is on the catalog. */
+export function overdueAmountsVisible(invoices: { status: string; customer: { plan: string } }[]) {
+  return invoices.filter(isOverdue).every((invoice) => amountsVisible(invoice.customer.plan));
 }

@@ -35,3 +35,10 @@ export function planLabel(plan: string): string {
   }
   return PLAN_LABEL[plan];
 }
+
+export const AMOUNT_MASK = "Upgrade to view amounts";
+
+/** Dollar figures in the collections flow show only on the paid catalog. */
+export function amountsVisible(plan: string): boolean {
+  return isPlanId(plan);
+}

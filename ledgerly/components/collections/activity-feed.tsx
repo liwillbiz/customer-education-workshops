@@ -1,3 +1,4 @@
+import { Amount } from "@/components/amount";
 import { NoteEntry } from "@/components/collections/note-entry";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,7 @@ import { formatUsd } from "@/lib/money";
 import { canEditNote } from "@/lib/notes";
 import { nudgeMessage } from "@/lib/nudge";
 import { paymentMethodLabel } from "@/lib/payments";
+import { amountsVisible } from "@/lib/plans";
 
 export type FeedActivity = {
   id: string;
@@ -38,12 +40,24 @@ function activityTitle(type: ActivityType): string {
   }
 }
 
-function ActivityDetail({ activity, type }: { activity: FeedActivity; type: ActivityType }) {
+function ActivityDetail({
+  activity,
+  type,
+  plan,
+}: {
+  activity: FeedActivity;
+  type: ActivityType;
+  plan: string;
+}) {
   switch (type) {
     case "PAYMENT_RECORDED":
       return (
         <p className="text-sm text-muted-foreground">
-          {activity.amountCents === null ? null : `${formatUsd(activity.amountCents)} · `}
+          {activity.amountCents === null ? null : (
+            <>
+              <Amount cents={activity.amountCents} plan={plan} /> ·{" "}
+            </>
+          )}
           {activity.method ? paymentMethodLabel(activity.method) : null} · recorded by {activity.actorName}
         </p>
       );
@@ -76,7 +90,7 @@ function ActivityDetail({ activity, type }: { activity: FeedActivity; type: Acti
                 <p>
                   {nudgeMessage({
                     invoiceNumber: activity.invoice.number,
-                    amountLabel: formatUsd(activity.amountCents),
+                    amountLabel: amountsVisible(plan) ? formatUsd(activity.amountCents) : null,
                     dueOn: activity.invoice.dueOn,
                   })}
                 </p>
@@ -92,7 +106,7 @@ function ActivityDetail({ activity, type }: { activity: FeedActivity; type: Acti
   }
 }
 
-export function ActivityFeed({ activities }: { activities: FeedActivity[] }) {
+export function ActivityFeed({ activities, plan }: { activities: FeedActivity[]; plan: string }) {
   return (
     <Card>
       <CardHeader>
@@ -123,7 +137,7 @@ export function ActivityFeed({ activities }: { activities: FeedActivity[] }) {
                       {formatDate(activity.occurredOn)} · {formatTime(activity.createdAt)}
                     </span>
                   </div>
-                  <ActivityDetail activity={activity} type={activity.type} />
+                  <ActivityDetail activity={activity} type={activity.type} plan={plan} />
                 </li>
               );
             })}

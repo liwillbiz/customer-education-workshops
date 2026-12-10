@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Amount } from "@/components/amount";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -11,7 +12,6 @@ import {
 } from "@/components/ui/table";
 import { isOverdue, overdueBalanceCents } from "@/lib/collections";
 import { getCustomers } from "@/lib/data";
-import { formatUsd } from "@/lib/money";
 import { isPlanId, planLabel } from "@/lib/plans";
 
 export const metadata = {
@@ -55,7 +55,7 @@ export default async function CustomersPage() {
                     {customer.invoices.filter(isOverdue).length}
                   </TableCell>
                   <TableCell className="px-5 text-right">
-                    {formatUsd(overdueBalanceCents(customer.invoices))}
+                    <Amount cents={overdueBalanceCents(customer.invoices)} plan={customer.plan} />
                   </TableCell>
                 </TableRow>
               ))}

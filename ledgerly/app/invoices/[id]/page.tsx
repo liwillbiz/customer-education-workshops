@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Amount } from "@/components/amount";
 import { RecordPaymentForm } from "@/components/collections/record-payment-form";
 import { PageHeader } from "@/components/page-header";
 import { InvoiceStatusBadge, DisputeStatusBadge } from "@/components/status-badge";
@@ -106,9 +107,13 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             <CardHeader>
               <CardTitle>Payments</CardTitle>
               <CardDescription>
-                {balanceCents > 0
-                  ? `Outstanding balance ${formatUsd(balanceCents)}.`
-                  : "No outstanding balance."}
+                {balanceCents > 0 ? (
+                  <>
+                    Outstanding balance <Amount cents={balanceCents} plan={invoice.customer.plan} />.
+                  </>
+                ) : (
+                  "No outstanding balance."
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -119,7 +124,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                   {invoice.payments.map((payment) => (
                     <li key={payment.id} className="flex flex-wrap justify-between gap-2">
                       <span>
-                        {formatUsd(payment.amountCents)} · {paymentMethodLabel(payment.method)}
+                        <Amount cents={payment.amountCents} plan={invoice.customer.plan} /> ·{" "}
+                        {paymentMethodLabel(payment.method)}
                       </span>
                       <span className="text-muted-foreground">
                         {formatDate(payment.recordedAt)} · {payment.recordedBy}

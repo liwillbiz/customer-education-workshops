@@ -3,6 +3,7 @@ import { DEMO_AS_OF } from "@/lib/clock";
 import { outstandingCents } from "@/lib/collections";
 import { DEMO_OPERATOR } from "@/lib/demo-session";
 import { formatDate } from "@/lib/dates";
+import { AMOUNT_MASK } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
 
 export const NUDGE_CHANNEL = "email";
@@ -15,10 +16,11 @@ export function isDeliverableEmail(email: string | null | undefined): boolean {
 
 export function nudgeMessage(input: {
   invoiceNumber: string;
-  amountLabel: string;
+  amountLabel: string | null;
   dueOn: Date;
 }): string {
-  return `Reminder: invoice ${input.invoiceNumber} has an outstanding balance of ${input.amountLabel}, due ${formatDate(input.dueOn)}.`;
+  const balance = input.amountLabel === null ? `(${AMOUNT_MASK})` : `of ${input.amountLabel}`;
+  return `Reminder: invoice ${input.invoiceNumber} has an outstanding balance ${balance}, due ${formatDate(input.dueOn)}.`;
 }
 
 export type SendNudgeResult =

@@ -1,3 +1,4 @@
+import { overdueAmountsVisible } from "@/lib/collections";
 import { prisma } from "@/lib/prisma";
 import {
   DASHBOARD_WINDOWS,
@@ -56,7 +57,10 @@ export async function getDashboard() {
     disputes,
     series: revenueSeries(invoices, currentStart, currentEnd),
     breakdown: disputeBreakdown(disputes),
-    collections: collectionsTotals(invoices, activities),
+    collections: {
+      ...collectionsTotals(invoices, activities),
+      amountsVisible: overdueAmountsVisible(invoices),
+    },
     kpis: {
       mrrCents: catalogMrrCents(customers),
       accountCount: customers.length,

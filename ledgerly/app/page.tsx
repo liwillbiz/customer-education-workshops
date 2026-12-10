@@ -7,6 +7,7 @@ import { KpiCard } from "@/components/kpi-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboard } from "@/lib/data";
 import { formatUsd } from "@/lib/money";
+import { AMOUNT_MASK } from "@/lib/plans";
 
 export const metadata = {
   title: "Dashboard",
@@ -71,7 +72,7 @@ export default async function DashboardPage() {
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Collections"
-          value={formatUsd(collections.overdueCents)}
+          value={collections.amountsVisible ? formatUsd(collections.overdueCents) : AMOUNT_MASK}
           hint={`${collections.overdueCount} overdue ${collections.overdueCount === 1 ? "invoice" : "invoices"} · ${collections.activitiesToday} ${collections.activitiesToday === 1 ? "activity" : "activities"} today · ${collections.activitiesWeek} in the last 7 days`}
           icon={Inbox}
           tone="danger"
