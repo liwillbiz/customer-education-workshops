@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityFeed } from "@/components/collections/activity-feed";
 import { NoteForm } from "@/components/collections/note-form";
+import { NudgeButton } from "@/components/collections/nudge-button";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -35,6 +36,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const activities = await getCustomerActivities(customer.id);
   const lastActivity = lastActivityByInvoice(activities);
   const book = overdueBook(customer.invoices);
+  const mostPastDue = book[0]?.invoice ?? null;
   const plan = isPlanId(customer.plan) ? planLabel(customer.plan) : customer.plan;
 
   return (
@@ -51,6 +53,17 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           <CardDescription>
             Past-due invoices for this account, oldest first. Select an invoice to see its line items.
           </CardDescription>
+          <div className="pt-2">
+            <NudgeButton
+              invoiceId={mostPastDue?.id ?? null}
+              label="Send Nudge"
+              ariaLabel={
+                mostPastDue ? `Send Nudge for ${mostPastDue.number}, the most past due invoice` : "Send Nudge"
+              }
+              disabled={!mostPastDue}
+              variant="default"
+            />
+          </div>
         </CardHeader>
         <CardContent className="px-0 pb-2">
           {book.length === 0 ? (
@@ -64,7 +77,8 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                   <TableHead>Due date</TableHead>
                   <TableHead className="text-right">Days past due</TableHead>
                   <TableHead className="text-right">Outstanding</TableHead>
-                  <TableHead className="px-5">Last activity</TableHead>
+                  <TableHead>Last activity</TableHead>
+                  <TableHead className="px-5 text-right">Nudge</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -79,8 +93,15 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                     <TableCell>{formatDate(invoice.dueOn)}</TableCell>
                     <TableCell className="text-right">{daysPastDue}</TableCell>
                     <TableCell className="text-right">{formatUsd(outstandingCents(invoice))}</TableCell>
-                    <TableCell className="px-5 text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       {lastActivity.has(invoice.id) ? formatDate(lastActivity.get(invoice.id)!) : "—"}
+                    </TableCell>
+                    <TableCell className="px-5 text-right">
+                      <NudgeButton
+                        invoiceId={invoice.id}
+                        label="Nudge"
+                        ariaLabel={`Send Nudge for ${invoice.number}`}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

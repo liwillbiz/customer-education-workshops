@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as noteRoute from "@/app/api/notes/[id]/route";
 import { POST as postNote } from "@/app/api/customers/[id]/notes/route";
+import { POST as postNudge } from "@/app/api/invoices/[id]/nudge/route";
 import { POST as postPayment } from "@/app/api/invoices/[id]/payments/route";
 import { DEMO_AS_OF } from "@/lib/clock";
 import { overdueBook } from "@/lib/collections";
 import { getCustomerActivities } from "@/lib/data";
+import { formatDate } from "@/lib/dates";
+import { formatUsd } from "@/lib/money";
+import { nudgeMessage } from "@/lib/nudge";
 import { prisma } from "@/lib/prisma";
 
 const OVERDUE_INVOICE = "inv_1047";
@@ -207,5 +211,37 @@ describe("edit collection note API", () => {
     expect((await noteRoute.PATCH(patch({ body: " " }), params(id))).status).toBe(400);
     expect((await noteRoute.PATCH(patch({ body: "x" }), params("note_missing"))).status).toBe(404);
     expect(Object.keys(noteRoute)).not.toContain("DELETE");
+  });
+});
+
+describe("nudge API", () => {
+  it("logs NUDGE_SENT on the account with the fixed template facts", async () => {
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: OVERDUE_INVOICE } });
+    const response = await postNudge(post({}), params(OVERDUE_INVOICE));
+    expect(response.status).toBe(201);
+
+    const [entry] = await getCustomerActivities(CUSTOMER);
+    expect(entry).toMatchObject({
+      type: "NUDGE_SENT",
+      status: "sent",
+      channel: "email",
+      actorName: "Avery Quinn",
+      invoiceId: OVERDUE_INVOICE,
+      amountCents: invoice.totalCents,
+    });
+    const message = nudgeMessage({
+      invoiceNumber: invoice.number,
+      amountLabel: formatUsd(invoice.totalCents),
+      dueOn: invoice.dueOn,
+    });
+    expect(message).toContain(invoice.number);
+    expect(message).toContain(formatUsd(invoice.totalCents));
+    expect(message).toContain(formatDate(invoice.dueOn));
+  });
+
+  it("returns 400 and logs nothing for an invoice that is not overdue", async () => {
+    const response = await postNudge(post({}), params(PAID_INVOICE));
+    expect(response.status).toBe(400);
+    expect(await prisma.activity.count({ where: { invoiceId: PAID_INVOICE } })).toBe(0);
   });
 });

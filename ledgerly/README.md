@@ -81,7 +81,7 @@ npm test
 Expected result:
 
 ```text
-1 failed / 54 passed
+1 failed / 56 passed
 ```
 
 The failing test is part of the workshop. It doesn't mean setup failed.

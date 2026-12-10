@@ -118,7 +118,7 @@ export async function getCustomer(id: string) {
 export async function getCustomerActivities(customerId: string) {
   return prisma.activity.findMany({
     where: { customerId },
-    include: { invoice: { select: { number: true } }, note: true },
+    include: { invoice: { select: { number: true, dueOn: true } }, note: true },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 }

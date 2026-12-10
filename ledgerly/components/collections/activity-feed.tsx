@@ -6,6 +6,7 @@ import { isActivityType } from "@/lib/activity";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { canEditNote } from "@/lib/notes";
+import { nudgeMessage } from "@/lib/nudge";
 import { paymentMethodLabel } from "@/lib/payments";
 
 export type FeedActivity = {
@@ -17,7 +18,8 @@ export type FeedActivity = {
   actorName: string;
   occurredOn: Date;
   createdAt: Date;
-  invoice: { number: string } | null;
+  invoice: { number: string; dueOn: Date } | null;
+  channel: string | null;
   note: { id: string; body: string; authorName: string; createdAt: Date } | null;
 };
 
@@ -59,7 +61,22 @@ function ActivityDetail({ activity, type }: { activity: FeedActivity; type: Acti
         </div>
       );
     case "NUDGE_SENT":
-      return <p className="text-sm text-muted-foreground">{activity.actorName}</p>;
+      return (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>
+            {activity.status === "sent" ? "Sent" : "Failed"} by {activity.channel ?? "email"} · {activity.actorName}
+          </p>
+          {activity.invoice && activity.amountCents !== null ? (
+            <p>
+              {nudgeMessage({
+                invoiceNumber: activity.invoice.number,
+                amountLabel: formatUsd(activity.amountCents),
+                dueOn: activity.invoice.dueOn,
+              })}
+            </p>
+          ) : null}
+        </div>
+      );
     default: {
       const unreachable: never = type;
       return unreachable;
